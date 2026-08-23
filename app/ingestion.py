@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,11 @@ from app.db import connection, vector_literal
 from app.embeddings import EmbeddingService
 
 logger = logging.getLogger(__name__)
+
+CONTACT_RE = re.compile(
+    r"([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|\+?\d[\d\s().-]{7,}\d)",
+    re.IGNORECASE,
+)
 
 
 def ingest_documents(paths: list[Path] | None = None) -> int:
@@ -22,7 +28,7 @@ def ingest_documents(paths: list[Path] | None = None) -> int:
     for path in document_paths:
         try:
             metadata, body = read_markdown_document(path)
-            chunks = split_text(normalize_text(body))
+            chunks = split_text(mask_sensitive_text(normalize_text(body)))
             embeddings = embedder.embed_texts([chunk.text for chunk in chunks])
             document_id = upsert_source_document(path, metadata, body)
             inserted += insert_chunks(document_id, path.name, metadata, chunks, embeddings)
@@ -56,6 +62,10 @@ def read_markdown_document(path: Path) -> tuple[dict[str, Any], str]:
 
 def normalize_text(text: str) -> str:
     return " ".join(text.split())
+
+
+def mask_sensitive_text(text: str) -> str:
+    return CONTACT_RE.sub("[redacted contact]", text)
 
 
 def upsert_source_document(path: Path, metadata: dict[str, Any], body: str) -> int:
@@ -93,7 +103,12 @@ def upsert_source_document(path: Path, metadata: dict[str, Any], body: str) -> i
                 ),
             )
             row = cur.fetchone()
-            return int(row["id"])
+            document_id = int(row["id"])
+            cur.execute(
+                "DELETE FROM document_chunks WHERE document_id = %s",
+                (document_id,),
+            )
+            return document_id
 
 
 def insert_chunks(

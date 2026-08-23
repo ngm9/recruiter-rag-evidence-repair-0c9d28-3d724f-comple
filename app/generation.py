@@ -1,8 +1,7 @@
 from __future__ import annotations
 
+import re
 from typing import Any
-
-from openai import OpenAI
 
 from app.config import get_settings
 from app.retrieval import CandidateRetriever, RetrievedChunk, context_for_prompt
@@ -12,9 +11,14 @@ Cite the evidence labels that support your answer. If the evidence is not enough
 say that there is insufficient evidence rather than guessing.
 """
 
+CONTACT_RE = re.compile(
+    r"([A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|\+?\d[\d\s().-]{7,}\d)",
+    re.IGNORECASE,
+)
+
 
 def mask_sensitive_text(text: str) -> str:
-    return text
+    return CONTACT_RE.sub("[redacted contact]", text)
 
 
 def build_public_payload(answer: str, chunks: list[RetrievedChunk]) -> dict[str, Any]:
@@ -32,6 +36,8 @@ def answer_question(
     settings = get_settings()
     if not settings.openai_api_key:
         raise RuntimeError("A provider key is required for end-to-end generation")
+
+    from openai import OpenAI
 
     retriever = CandidateRetriever()
     chunks = retriever.retrieve(question, filters=filters, top_k=top_k)

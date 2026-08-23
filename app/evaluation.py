@@ -19,7 +19,7 @@ def has_enough_evidence(
     chunks: list[RetrievedChunk],
     min_similarity: float = 0.75,
 ) -> bool:
-    return bool(chunks)
+    return any(chunk.similarity >= min_similarity for chunk in chunks)
 
 
 def grounding_contract(
@@ -28,7 +28,10 @@ def grounding_contract(
 ) -> dict[str, Any]:
     if not has_enough_evidence(chunks, min_similarity=min_similarity):
         return {"answer": "Insufficient evidence", "citations": []}
-    return {"answer": "Evidence available", "citations": [c.citation for c in chunks]}
+    citations = [
+        chunk.citation for chunk in chunks if chunk.similarity >= min_similarity
+    ]
+    return {"answer": "Evidence available", "citations": citations}
 
 
 def citation_labels(chunks: list[RetrievedChunk]) -> list[str]:

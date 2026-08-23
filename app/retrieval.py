@@ -31,16 +31,27 @@ class CandidateRetriever:
         top_k: int = 5,
     ) -> list[RetrievedChunk]:
         query_vector = vector_literal(self.embedder.embed_query(query))
+        where_clauses: list[str] = []
+        params: list[Any] = [query_vector]
+        if filters:
+            for key in ("candidate_id", "document_type"):
+                value = filters.get(key)
+                if value:
+                    where_clauses.append(f"{key} = %s")
+                    params.append(value)
+        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+        params.extend([query_vector, top_k])
         rows = fetch_all(
-            """
+            f"""
             SELECT id, chunk_text, source_name, citation_label, candidate_id,
                    candidate_name, document_type, section_title,
                    1 - (embedding <=> %s::vector) AS similarity
             FROM document_chunks
+            {where_sql}
             ORDER BY embedding <=> %s::vector
             LIMIT %s
             """,
-            (query_vector, query_vector, top_k),
+            params,
         )
         return [
             RetrievedChunk(
