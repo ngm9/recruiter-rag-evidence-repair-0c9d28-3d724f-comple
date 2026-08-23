@@ -22,24 +22,8 @@ This project is a recruiting assistant that answers questions about candidates u
 > [!NOTE]
 > Copy `.env.example` to `.env` and set your provider key. The invariant tests run offline and need no key; only the end-to-end run does.
 
-Run the invariant suite:
-
-```bash
-pytest invariants/test_rag_behavior.py -q
-```
-
-Expected result:
-
-```text
-4 passed
-```
-
-The passing suite validates these required behaviors:
-
-- Repeated ingestion is idempotent: ingesting the same sources twice keeps the chunk count stable instead of duplicating evidence.
-- Stored chunk text is private: raw email addresses and phone numbers are redacted before chunks are written.
-- Candidate scoping is enforced: retrieval with `candidate_id` returns only chunks for the requested candidate, and each returned chunk has a citation.
-- Low-evidence questions refuse safely: unsupported questions return `{"answer": "Insufficient evidence", "citations": []}`.
-- Public answers are private: generated response payloads redact contact details while preserving citation labels.
-
-For an end-to-end generation check, set `OPENAI_API_KEY` in `.env`, ask a candidate-specific question, and confirm the answer cites only the retrieved evidence labels.
+- Run the invariant tests and confirm repeated ingestion keeps stable evidence counts.
+- Verify scoped candidate questions retrieve only evidence for the requested candidate.
+- Check unsupported questions return the documented refusal shape with no citations.
+- Confirm public answers and stored chunks do not expose raw contact details.
+- Run an end-to-end question and inspect that citations match the retrieved evidence.
